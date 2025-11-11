@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Enlace al manifiesto de la PWA -->
+    <link rel="manifest" href="manifest.json">
+    <!-- Color de la barra de estado en móviles -->
+    <meta name="theme-color" content="#007bff">
+    <!-- Meta tags para iOS (Apple) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="MaderaCalc">
+    <link rel="apple-touch-icon" href="icon-192x192.png">
+    <title>Calculadoras de Madera</title>
+    <style>
+        /* --- ESTILOS GENERALES Y DE LA ESTRUCTURA DE PESTAÑAS --- */
+        body {
+            font-family: 'Inter', Arial, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            color: #333;
+        }
+        .main-container {
+            max-width: 650px;
+            margin: 0 auto;
+            width: 100%;
+        }
+        h2 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+        }
+        .tab-nav {
+            display: flex;
+            margin-bottom: 20px;
+            background-color: #e9ecef;
+            border-radius: 10px;
+            padding: 5px;
+        }
+        .tab-button {
+            flex: 1;
+            padding: 15px 10px;
+            border: none;
+            background-color: transparent;
+            color: #495057;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: background-color 0.3s ease, color 0.3s ease;
+            text-align: center;
+        }
+        .tab-button.active {
+            background-color: #ffffff;
+            color: #007bff;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .calculator-container {
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        /* --- ESTILOS PARA CONTENEDORES DE ENTRADAS (TABLAS Y ROLLOS) --- */
+        .table-entry, .rollo-item {
+            border: 1px solid #e0e0e0;
+            padding: 20px;
+            margin-bottom: 25px;
+            border-radius: 8px;
+            background-color: #fcfcfc;
+            position: relative;
+        }
+        .rollo-item.frozen {
+            background-color: #eaf1f7; border-color: #d1e2f0; opacity: 0.8;
+        }
+        .rollo-item.frozen input {
+            pointer-events: none;
+        }
+
+        /* --- ESTILOS PARA GRUPOS DE FORMULARIO Y INPUTS --- */
+        .form-group { margin-bottom: 20px; }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #555;
+        }
+        .info-text { font-size: 0.85em; color: #777; margin-top: 5px; }
+        input[type="text"], input[type="number"], select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 1em;
+        }
+        select:disabled {
+            background-color: #e9ecef;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+        /* ¡NUEVO! Contenedor para input con selector de unidad */
+        .input-with-unit {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .input-with-unit input {
+            flex: 1; /* El input ocupa el espacio disponible */
+        }
+        .input-with-unit select {
+            flex-basis: 80px; /* Ancho fijo para el selector */
+        }
+
+        /* --- ESTILOS PARA BOTONES DE ACCIÓN --- */
+        .button-group, .action-buttons { /* Contenedores de botones */
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 25px;
+        }
+        .button-group button, .action-buttons button { /* Estilo base de botón */
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.1em;
+            transition: background-color 0.3s ease, box-shadow 0.3s ease;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+            color: white;
+            font-weight: bold;
+        }
+        /* Colores específicos de botones */
+        #addTableBtn, #addRolloBtn { background-color: #007bff; }
+        #shareWhatsappBtnRomaneo, #shareWhatsappBtnCubicacion { background-color: #25D366; }
+        #calculateBtn { background-color: #6c757d; }
+        #generateReportBtn, #saveReportBtn { background-color: #28a745; }
+
+        /* --- ESTILOS PARA CAJAS DE RESULTADOS --- */
+        #resultadosRomaneo {
+            margin-top: 30px; padding: 25px; background-color: #e9f7ef;
+            border: 1px solid #c3e6cb; border-radius: 12px; text-align: center;
+            display: none; animation: fadeIn 0.5s ease-out;
+        }
+        .total-result {
+            margin-top: 30px; padding: 25px; background-color: #e6f7ff; /* Fondo azul claro */
+            border: 1px solid #a0e6ff; border-radius: 12px; text-align: center;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .remove-rollo-btn {
+            background: none; border: none; color: #dc3545; font-size: 0.9em;
+            cursor: pointer; position: absolute; top: 15px; right: 15px;
+            padding: 5px 10px; border-radius: 5px; background-color: rgba(220, 53, 69, 0.1);
+            pointer-events: auto;
+        }
+        /* --- ESTILOS PARA INDICADOR DE ESTADO OFFLINE --- */
+        #status-indicator {
+            position: fixed;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 8px 15px;
+            border-radius: 20px;
+            color: white;
+            font-size: 0.9em;
+            font-weight: bold;
+            z-index: 1000;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+        .status-offline { background-color: #dc3545; } /* Rojo */
+        .status-online { background-color: #28a745; } /* Verde */
+    </style>
+</head>
+<body>
+
+<div class="main-container">
+    <nav class="tab-nav">
+        <button class="tab-button active" data-tab="romaneo">Romaneo de Tablas</button>
+        <button class="tab-button" data-tab="cubicacion">Cubicación de Rollos</button>
+    </nav>
+
+    <!-- ================================================== -->
+    <!--           PESTAÑA 1: ROMANEO DE TABLAS             -->
+    <!-- ================================================== -->
+    <div id="romaneo" class="tab-content active">
+        <div class="calculator-container">
+            <h2>Registro de Tablas para Romaneo</h2>
+            <form id="romaneoForm">
+                <div id="tableEntriesContainer">
+                    <div class="table-entry" id="tableEntryTemplate">
+                        <h3>Grupo de Piezas #<span class="entry-number">1</span></h3>
+                        <div class="form-group especie-madera-group">
+                            <label for="especieMadera_1">Especie de Madera:</label>
+                            <select id="especieMadera_1" name="especieMadera[]" required>
+                                <option value="">Seleccione una especie</option>
+                            </select>
+                        </div>
+                        <div class="form-group"><label for="espesor_1">Espesor (pulgadas):</label><input type="number" id="espesor_1" name="espesor[]" step="0.01" min="0.1" required></div>
+                        <div class="form-group"><label for="ancho_1">Ancho (pulgadas):</label><input type="number" id="ancho_1" name="ancho[]" step="0.01" min="0.1" required></div>
+                        <div class="form-group">
+                            <label for="largo_1">Largo:</label>
+                            <div class="input-with-unit">
+                                <input type="number" id="largo_1" name="largo[]" step="0.01" min="0.1" required>
+                                <select name="largo_unit[]"><option value="cm" selected>cm</option><option value="ft">ft</option></select>
+                            </div>
+                        </div>
+                        <div class="form-group"><label for="cantidad_1">Cantidad de Piezas:</label><input type="number" id="cantidad_1" name="cantidad[]" min="1" value="1" required></div>
+                        <div class="form-group"><label for="precioPorPie_1">Precio por Pie (Opcional):</label><input type="number" id="precioPorPie_1" name="precioPorPie[]" step="0.01" min="0"></div>
+                    </div>
+                </div>
+                <div class="button-group">
+                    <button type="button" id="addTableBtn">Agregar Grupo</button>
+                    <button type="button" id="calculateBtn">Calcular Totales</button>
+                    <button type="button" id="generateReportBtn">Generar Reporte</button>
+                    <button type="button" id="shareWhatsappBtnRomaneo">Compartir por WhatsApp</button>
+                </div>
+            </form>
+            <div id="resultadosRomaneo">
+                <h3>Resultados del Romaneo</h3>
+                <p>Especie: <strong id="resEspecie"></strong></p>
+                <p>Volumen Total: <strong id="resVolumenTotal"></strong></p>
+                <p>Total Piezas: <strong id="resCantidadTotal"></strong></p>
+                <p id="resPresupuestoContenedor" style="display: none;">Presupuesto Total: <strong id="resPresupuestoTotal"></strong></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================== -->
+    <!--          PESTAÑA 2: CUBICACIÓN DE ROLLOS           -->
+    <!-- ================================================== -->
+    <div id="cubicacion" class="tab-content">
+        <div class="calculator-container">
+            <h2>Cubicación de Rollos de Madera</h2>
+            <div class="form-group">
+                <label for="especieMaderaCubicacion">Especie de Madera:</label>
+                <select id="especieMaderaCubicacion" name="especieMaderaCubicacion">
+                    <option value="">Seleccione una especie</option>
+                </select>
+            </div>
+            <div id="rollosContainer"></div>
+            <div class="action-buttons">
+                <button type="button" id="addRolloBtn">Añadir Nuevo Rollo</button>
+                <button type="button" id="saveReportBtn">Generar Reporte</button>
+                <button type="button" id="shareWhatsappBtnCubicacion">Compartir por WhatsApp</button>
+            </div>
+            <div class="total-result">
+                <span class="rollos-count">Rollos: <span id="rollosComputados">0</span></span>
+                Volumen Total: <span id="volumenTotalLote">0.000</span> m³
+                <p class="info-text" style="margin-top: 10px;">Rendimiento Estimado en Pies Tablares (PT):</p>
+                <span class="pies-tablares-min">Mínimo: <span id="piesTablaresMin">0.00</span> PT</span><br>
+                <span class="pies-tablares-bueno">Bueno: <span id="piesTablaresBueno">0.00</span> PT</span>
+            </div>
+        </div>
+    </div>
+    <button type="button" id="installPwaBtn" style="display: none; background-color: #ffc107; color: #212529; padding: 15px; border: none; border-radius: 8px; cursor: pointer; font-size: 1.1em; transition: background-color 0.3s ease, box-shadow 0.3s ease; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15); color: #212529; font-weight: bold; width: 100%; margin-top: 20px;">Instalar Aplicación</button>
+</div>
+
+<!-- Indicador de estado PWA -->
+<div id="status-indicator" class="status-offline">Verificando estado...</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // --- LÓGICA PARA MANEJAR LAS PESTAÑAS ---
+    const tabManager = {
+        init: function() {
+            const tabs = document.querySelectorAll('.tab-button');
+            const tabContents = document.querySelectorAll('.tab-content');
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    tabs.forEach(item => item.classList.remove('active'));
+                    tabContents.forEach(content => content.classList.remove('active'));
+                    tab.classList.add('active');
+                    document.getElementById(tab.dataset.tab).classList.add('active');
+                });
+            });
+        }
+    };
+
+    // --- DATOS COMPARTIDOS ---
+    const MADERA_ESPECIES = [
+        "Pino", "Eucalipto", "Lapacho", "Cedro Misionero", "Guatambú",
+        "Anchico", "Grapia", "Peteribí", "Guayubira", "Araucaria (Pino Paraná)",
+        "Paraíso", "Otra"
+    ];
+
+    // --- UTILIDADES COMPARTIDAS ---
+    const AppUtils = {
+        createReport: function(title, summaryHtml, tableHeaders, tableRowsHtml) {
+            const reportHtml = `
+                <!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${title}</title><style>body{font-family:sans-serif;margin:20px;color:#333}.container{max-width:800px;margin:auto;padding:20px;border:1px solid #ccc;border-radius:10px}h1,h2{color:#2c3e50}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #ddd;padding:8px;text-align:left}th{background-color:#f2f2f2}.summary{margin-top:20px;padding:15px;background-color:#e9f7ef;border:1px solid #c3e6cb;border-radius:8px}</style></head><body><div class="container"><h1>${title}</h1>${summaryHtml}<h2>Detalles</h2><table><thead><tr>${tableHeaders.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${tableRowsHtml}</tbody></table></div></body></html>`;
+            const blob = new Blob([reportHtml], { type: 'text/html' });
+            window.open(URL.createObjectURL(blob), '_blank');
+        },
+        shareViaWhatsapp: function(message) {
+            window.open(`https://wa.me/?text=${encodeURIComponent(message.trim())}`, '_blank');
+        },
+        populateSpecies: function(selectElementId) {
+            const select = document.getElementById(selectElementId);
+            if (!select) return;
+            MADERA_ESPECIES.forEach(especie => {
+                const option = document.createElement('option');
+                option.value = especie;
+                option.textContent = especie;
+                select.appendChild(option);
+            });
+        }
+    };
+
+    // --- LÓGICA PARA LA CALCULADORA DE ROMANEO ---
+    const romaneoApp = {
+        entryCounter: 1,
+        form: document.getElementById('romaneoForm'),
+        container: document.getElementById('tableEntriesContainer'),
+        template: document.getElementById('tableEntryTemplate'),
+
+        init: function() {
+            AppUtils.populateSpecies('especieMadera_1');
+            this.template.removeAttribute('id');
+            this.updateEntryFields(this.template, 1);
+            this.setupEventListeners();
+        },
+        setupEventListeners: function() {
+            document.getElementById('addTableBtn').addEventListener('click', () => this.addTableEntry());
+            document.getElementById('calculateBtn').addEventListener('click', () => this.displayResults());
+            document.getElementById('generateReportBtn').addEventListener('click', () => this.generateReport());
+            document.getElementById('shareWhatsappBtnRomaneo').addEventListener('click', () => this.share());
+            document.getElementById('especieMadera_1')?.addEventListener('change', (e) => { if (e.target.value) e.target.disabled = true; });
+            this.form.addEventListener('submit', (e) => e.preventDefault());
+        },
+        updateEntryFields: function(entry, index) {
+            entry.querySelector('.entry-number').textContent = index;
+            entry.querySelectorAll('input, select').forEach(el => {
+                if (el.id) {
+                    const oldId = el.id;
+                    const baseId = oldId.substring(0, oldId.lastIndexOf('_'));
+                    el.id = `${baseId}_${index}`;
+                    const label = entry.querySelector(`label[for="${oldId}"]`);
+                    if (label) label.setAttribute('for', el.id); // Usar el ID original para encontrar la etiqueta es más robusto
+                }
+            });
+        },
+        addTableEntry: function() {
+            this.entryCounter++;
+            const newEntry = this.template.cloneNode(true);
+            if (this.entryCounter > 1) newEntry.querySelector('.especie-madera-group')?.remove();
+            this.updateEntryFields(newEntry, this.entryCounter);
+            newEntry.querySelectorAll('input[type="number"]').forEach(input => input.value = '');
+            newEntry.querySelector('input[name^="cantidad"]').value = '1';
+            this.container.appendChild(newEntry);
+            newEntry.querySelector('input, select')?.focus();
+        },
+        processData: function() {
+            let totalVolumePT = 0, totalPieces = 0, totalPrice = 0, especiePrincipal = '';
+            const details = [];
+            const entries = document.querySelectorAll('#romaneo .table-entry');
+            if (entries.length === 0) { alert('Agregue al menos un grupo.'); return null; }
+
+            for (const [index, entry] of entries.entries()) {
+                const espesor = parseFloat(entry.querySelector('input[name="espesor[]"]').value);
+                const ancho = parseFloat(entry.querySelector('input[name="ancho[]"]').value);
+                const largoValor = parseFloat(entry.querySelector('input[name="largo[]"]').value);
+                const largoUnit = entry.querySelector('select[name^="largo_unit[]"]').value;
+                const cantidad = parseInt(entry.querySelector('input[name="cantidad[]"]').value);
+                const precioPorPie = parseFloat(entry.querySelector('input[name="precioPorPie[]"]').value) || 0;
+
+                if (index === 0) especiePrincipal = entry.querySelector('select[name^="especieMadera[]"]')?.value;
+
+                if (isNaN(espesor) || isNaN(ancho) || isNaN(largoValor) || isNaN(cantidad)) {
+                    alert(`Error en grupo #${index + 1}. Ingrese valores válidos.`); return null;
+                }
+                
+                const largoPies = (largoUnit === 'cm') ? largoValor / 30.48 : largoValor;
+                const volPT = (espesor * ancho * largoPies) / 12;
+                const volumenTotalGrupo = volPT * cantidad;
+                const subtotalPrecio = volumenTotalGrupo * precioPorPie;
+                
+                totalVolumePT += volPT * cantidad;
+                totalPieces += cantidad;
+                totalPrice += subtotalPrecio;
+
+                details.push({ numero: index + 1, espesor, ancho, largoValor, largoUnit, cantidad, volumenPT: volumenTotalGrupo.toFixed(2), precioPorPie: precioPorPie.toFixed(2), subtotalPrecio: subtotalPrecio.toFixed(2) });
+            }
+            return { totalVolumePT, totalPieces, totalPrice, especiePrincipal, romaneoDetails: details };
+        },
+        displayResults: function() {
+            const data = this.processData();
+            if (!data) return;
+            document.getElementById('resEspecie').textContent = data.especiePrincipal || 'N/A';
+            document.getElementById('resVolumenTotal').textContent = `${data.totalVolumePT.toFixed(2)} PT`;
+            document.getElementById('resCantidadTotal').textContent = data.totalPieces;
+            
+            const presupuestoContenedor = document.getElementById('resPresupuestoContenedor');
+            if (data.totalPrice > 0) {
+                document.getElementById('resPresupuestoTotal').textContent = `$${data.totalPrice.toFixed(2)}`;
+                presupuestoContenedor.style.display = 'block';
+            } else {
+                presupuestoContenedor.style.display = 'none';
+            }
+
+            document.getElementById('resultadosRomaneo').style.display = 'block';
+        },
+        generateReport: function() {
+            const data = this.processData();
+            if (!data) return;
+            const { totalVolumePT, totalPieces, totalPrice, especiePrincipal, romaneoDetails } = data;
+            let summary = `<div class="summary"><p><strong>Especie:</strong> ${especiePrincipal || 'N/A'}</p><p><strong>Volumen Total:</strong> ${totalVolumePT.toFixed(2)} PT</p><p><strong>Total Piezas:</strong> ${totalPieces}</p>`;
+            if (totalPrice > 0) summary += `<p><strong>Presupuesto Total:</strong> $${totalPrice.toFixed(2)}</p>`;
+            summary += `</div>`;
+
+            const headers = ['#', 'Espesor(in)', 'Ancho(in)', 'Largo', 'Cant.', 'Volumen(PT)', 'Precio/PT', 'Subtotal'];
+            const rows = romaneoDetails.map(d => `<tr><td>${d.numero}</td><td>${d.espesor}</td><td>${d.ancho}</td><td>${d.largoValor} ${d.largoUnit}</td><td>${d.cantidad}</td><td>${d.volumenPT}</td><td>$${d.precioPorPie}</td><td>$${d.subtotalPrecio}</td></tr>`).join('');
+            AppUtils.createReport('Reporte de Romaneo', summary, headers, rows);
+        },
+        share: function() {
+            const data = this.processData();
+            if (!data) return;
+            let message = `*Resumen de Romaneo:*\n\n*Especie:* ${data.especiePrincipal || 'N/A'}\n*Total Piezas:* ${data.totalPieces}\n*Volumen Total:* ${data.totalVolumePT.toFixed(2)} PT`;
+            if (data.totalPrice > 0) message += `\n*Presupuesto Total:* $${data.totalPrice.toFixed(2)}`;
+            AppUtils.shareViaWhatsapp(message);
+        }
+    };
+
+    // --- LÓGICA PARA LA CALCULADORA DE CUBICACIÓN ---
+    const cubicacionApp = {
+        rolloCounter: 0,
+        container: document.getElementById('rollosContainer'),
+        PI_DIV_4: 0.785398,
+        STORAGE_KEY: 'cubicacionState',
+        RENDIMIENTO_MINIMO_PT: 150,
+        RENDIMIENTO_BUENO_PT: 200,
+
+        init: function() {
+            AppUtils.populateSpecies('especieMaderaCubicacion');
+            this.setupEventListeners();
+            if (!this.loadState()) {
+                this.addRolloRow(); // Añadir una fila inicial solo si no se cargó nada
+            } else {
+                this.calculateTotals(); // Recalcular si se cargó estado
+            }
+        },
+        setupEventListeners: function() {
+            document.getElementById('addRolloBtn').addEventListener('click', () => this.addRolloRow());
+            // Guardar también cuando cambia la especie
+            document.getElementById('especieMaderaCubicacion').addEventListener('change', () => this.saveState());
+            document.getElementById('saveReportBtn').addEventListener('click', () => this.generateReport());
+            document.getElementById('shareWhatsappBtnCubicacion').addEventListener('click', () => this.share());
+            this.container.addEventListener('input', (e) => {
+                if (e.target.tagName === 'INPUT') this.calculateTotals();
+            });
+            this.container.addEventListener('click', (e) => {
+                if (e.target.classList.contains('remove-rollo-btn')) {
+                    e.target.closest('.rollo-item').remove();
+                    this.calculateTotals();
+                }
+            });
+            this.container.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const currentInput = e.target;
+                    const rolloItem = currentInput.closest('.rollo-item');
+                    if (!rolloItem) return;
+
+                    const inputs = Array.from(rolloItem.querySelectorAll('input[type="number"]'));
+                    const currentIndex = inputs.indexOf(currentInput);
+
+                    if (currentIndex > -1 && currentIndex < inputs.length - 1) {
+                        inputs[currentIndex + 1].focus();
+                    } else {
+                        this.addRolloRow();
+                    }
+                }
+            });
+        },
+        addRolloRow: function(data = null, shouldFocus = true) {
+            const lastRollo = this.container.querySelector('.rollo-item:last-child');
+            if (lastRollo && !data) { // Solo congelar si se añade una fila nueva manualmente
+                lastRollo.classList.add('frozen');
+                lastRollo.querySelectorAll('input').forEach(input => input.disabled = true);
+            }
+
+            this.rolloCounter++;
+            const rolloItem = document.createElement('div');
+            rolloItem.className = 'rollo-item';
+            rolloItem.dataset.id = this.rolloCounter;
+            rolloItem.innerHTML = `
+                <h3>Rollo #${this.rolloCounter} <button class="remove-rollo-btn" data-id="${this.rolloCounter}">Eliminar</button></h3>
+                <div class="form-group"><label>Diámetro Menor (cm):</label><input type="number" class="diametroMenor" min="0" step="0.1"></div>
+                <div class="form-group"><label>Diámetro Mayor (cm):</label><input type="number" class="diametroMayor" min="0" step="0.1"></div>
+                <div class="form-group"><label>Longitud (m):</label><input type="number" class="longitud" min="0" step="0.01"></div>
+                <div class="info-text" style="text-align:center;">Volumen Rollo: <strong class="volumenCalculadoIndividual">0.000</strong> m³</div>
+            `;
+            if (data) {
+                rolloItem.querySelector('.diametroMenor').value = data.d1 || '';
+                rolloItem.querySelector('.diametroMayor').value = data.d2 || '';
+                rolloItem.querySelector('.longitud').value = data.l || '';
+            }
+            this.container.appendChild(rolloItem);
+            if (shouldFocus) rolloItem.querySelector('input')?.focus();
+            this.calculateTotals();
+        },
+        calculateTotals: function() {
+            let totalVolume = 0, computedRolls = 0;
+            this.container.querySelectorAll('.rollo-item').forEach(item => {
+                const d1 = parseFloat(item.querySelector('.diametroMenor')?.value) / 100 || 0;
+                const d2 = parseFloat(item.querySelector('.diametroMayor')?.value) / 100 || 0;
+                const l = parseFloat(item.querySelector('.longitud')?.value) || 0;
+                const vol = this.PI_DIV_4 * ((Math.pow(d1, 2) + Math.pow(d2, 2)) / 2) * l;
+                item.querySelector('.volumenCalculadoIndividual').textContent = vol.toFixed(3);
+                totalVolume += vol;
+                if (vol > 0) computedRolls++;
+            });
+            document.getElementById('volumenTotalLote').textContent = totalVolume.toFixed(3);
+            document.getElementById('rollosComputados').textContent = computedRolls;
+            document.getElementById('piesTablaresMin').textContent = (totalVolume * this.RENDIMIENTO_MINIMO_PT).toFixed(2);
+            document.getElementById('piesTablaresBueno').textContent = (totalVolume * this.RENDIMIENTO_BUENO_PT).toFixed(2);
+            this.saveState();
+        },
+        saveState: function() {
+            const rollosData = Array.from(this.container.querySelectorAll('.rollo-item')).map(item => ({
+                d1: item.querySelector('.diametroMenor')?.value,
+                d2: item.querySelector('.diametroMayor')?.value,
+                l: item.querySelector('.longitud')?.value
+            }));
+
+            const state = {
+                especie: document.getElementById('especieMaderaCubicacion').value,
+                rollos: rollosData
+            };
+
+            localStorage.setItem(this.STORAGE_KEY, JSON.stringify(state));
+        },
+        loadState: function() {
+            const savedStateJSON = localStorage.getItem(this.STORAGE_KEY);
+            if (!savedStateJSON) return false;
+
+            const state = JSON.parse(savedStateJSON);
+            if (state.especie) {
+                document.getElementById('especieMaderaCubicacion').value = state.especie;
+            }
+
+            if (state.rollos && state.rollos.length > 0) {
+                this.container.innerHTML = ''; // Limpiar contenedor
+                this.rolloCounter = 0;
+                state.rollos.forEach(rolloData => {
+                    this.addRolloRow(rolloData, false); // Añadir fila sin enfocar
+                });
+                return true;
+            }
+            return false;
+        },
+        generateReport: function() {
+            const especie = document.getElementById('especieMaderaCubicacion').value || 'N/A';
+            const summary = `<div class="summary">
+                <p><strong>Especie:</strong> ${especie}</p>
+                <p><strong>Total Rollos:</strong> ${document.getElementById('rollosComputados').textContent}</p>
+                <p><strong>Volumen Total:</strong> ${document.getElementById('volumenTotalLote').textContent} m³</p>
+                <p><strong>Rendimiento Mínimo:</strong> ${document.getElementById('piesTablaresMin').textContent} PT</p>
+                <p><strong>Rendimiento Bueno:</strong> ${document.getElementById('piesTablaresBueno').textContent} PT</p>
+            </div>`;
+            const headers = ['#', 'D. Menor(cm)', 'D. Mayor(cm)', 'Largo(m)', 'Volumen(m³)'];
+            const rows = Array.from(this.container.querySelectorAll('.rollo-item')).map(item => {
+                const d1 = item.querySelector('.diametroMenor').value || 0;
+                const d2 = item.querySelector('.diametroMayor').value || 0;
+                const l = item.querySelector('.longitud').value || 0;
+                const vol = item.querySelector('.volumenCalculadoIndividual').textContent;
+                return `<tr><td>${item.dataset.id}</td><td>${d1}</td><td>${d2}</td><td>${l}</td><td>${vol}</td></tr>`;
+            }).join('');
+            AppUtils.createReport('Reporte de Cubicación', summary, headers, rows);
+        },
+        share: function() {
+            const especie = document.getElementById('especieMaderaCubicacion').value || 'N/A';
+            const message = `*Reporte de Cubicación:*\n\n*Especie:* ${especie}\n*Total Rollos:* ${document.getElementById('rollosComputados').textContent}\n*Volumen Total:* ${document.getElementById('volumenTotalLote').textContent} m³`;
+            AppUtils.shareViaWhatsapp(message);
+        }
+    };
+
+    // --- INICIALIZACIÓN ---
+    tabManager.init();
+    romaneoApp.init();
+    cubicacionApp.init();
+});
+
+// --- LÓGICA PARA INSTALACIÓN DE PWA ---
+let deferredPrompt;
+const installButton = document.getElementById('installPwaBtn');
+
+window.addEventListener('beforeinstallprompt', (e) => {
+    // Previene que Chrome muestre el mini-infobar
+    e.preventDefault();
+    // Guarda el evento para poder dispararlo más tarde
+    deferredPrompt = e;
+    // Muestra nuestro botón de instalación personalizado
+    if (installButton) installButton.style.display = 'block';
+});
+
+function handleInstallClick() {
+    // Oculta el botón
+    if (installButton) installButton.style.display = 'none';
+
+    // Muestra el diálogo de instalación
+    if (deferredPrompt) {
+        deferredPrompt.prompt();
+        // Espera a que el usuario responda
+        deferredPrompt.userChoice.then((choiceResult) => {
+            if (choiceResult.outcome === 'accepted') {
+                console.log('El usuario aceptó la instalación');
+            } else {
+                console.log('El usuario rechazó la instalación');
+            }
+            deferredPrompt = null;
+        });
+    }
+}
+
+if (installButton) installButton.addEventListener('click', handleInstallClick);
+
+</script>
+
+<!-- Script para registrar el Service Worker -->
+<script>
+    const statusIndicator = document.getElementById('status-indicator');
+
+    if (!('serviceWorker' in navigator)) {
+        statusIndicator.textContent = 'Navegador no compatible';
+    } else {
+        navigator.serviceWorker.register('sw.js')
+            .then(registration => {
+                console.log('Service Worker registrado con éxito:', registration);
+                statusIndicator.textContent = 'Listo para usar Offline';
+                statusIndicator.className = 'status-online';
+                // La app ahora es instalable. Chrome puede tardar unos segundos en mostrar el aviso.
+            })
+            .catch(error => {
+                console.error('Error al registrar el Service Worker:', error);
+                statusIndicator.textContent = 'Error: No funciona offline';
+                statusIndicator.className = 'status-offline';
+                // Este error es la razón por la que no se puede instalar.
+            });
+
+        // ¡NUEVO! Escucha mensajes del Service Worker para obtener un estado más detallado.
+        navigator.serviceWorker.addEventListener('message', event => {
+            const { type, msg } = event.data;
+            console.log("Mensaje detallado del SW:", msg);
+            if (type === 'caching-error') {
+                statusIndicator.textContent = msg; // Muestra el error específico.
+                statusIndicator.className = 'status-offline';
+            }
+        });
+    }
+</script>
+</body>
+</html>
